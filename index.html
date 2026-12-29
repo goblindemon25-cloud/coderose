@@ -1,0 +1,220 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>CodeRose</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#020204;overflow:hidden}
+canvas{width:100vw;height:100dvh;display:block}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const tg=window.Telegram?.WebApp;
+tg?.ready();tg?.expand();
+
+const c=document.getElementById("c");
+const ctx=c.getContext("2d");
+let W,H,D;
+
+function resize(){
+ D=Math.min(devicePixelRatio||1,1.5);
+ W=innerWidth;H=innerHeight;
+ c.width=W*D;c.height=H*D;
+ ctx.setTransform(D,0,0,D,0,0);
+}
+resize();
+onresize=resize;
+
+const symbols="01{}<>/*+=#@%&";
+const P=[];
+const rand=(a,b)=>a+Math.random()*(b-a);
+const pick=()=>symbols[Math.floor(Math.random()*symbols.length)];
+
+function add(x,y,z,color,size=9){
+ P.push({x,y,z,color,size,char:pick(),seed:rand(0,10)});
+}
+
+// Лепестки розы
+for(let j=0;j<10;j++){
+ const a=j*Math.PI/5;
+ for(let i=0;i<190;i++){
+  const t=Math.random();
+  const s=rand(-1,1)*Math.sin(t*Math.PI)*42;
+  add(
+   Math.cos(a)*t*105-Math.sin(a)*s,
+   Math.sin(a)*t*105+Math.cos(a)*s,
+   rand(-15,20),
+   `hsl(${rand(320,345)},${rand(65,90)}%,${rand(60,85)}%)`,
+   rand(7,11)
+  );
+ }
+}
+
+// Внутренние лепестки
+for(let j=0;j<8;j++){
+ const a=j*Math.PI/4;
+ for(let i=0;i<75;i++){
+  const t=Math.random();
+  add(Math.cos(a)*t*48,Math.sin(a)*t*48,
+  rand(15,35),"#ffb4db",rand(8,11));
+ }
+}
+
+// Центр
+for(let i=0;i<180;i++){
+ const a=rand(0,Math.PI*2),r=Math.sqrt(Math.random())*20;
+ add(Math.cos(a)*r,Math.sin(a)*r,30,"#ffe2f0",9);
+}
+
+// Стебель
+for(let i=0;i<250;i++){
+ const t=Math.random();
+ add(Math.sin(t*2)*7+rand(-2,2),65+t*205,
+ rand(-4,4),rand(0,1)>.5?"#39bd70":"#8ae99c",9);
+}
+
+// Красивые листья
+function leaf(side,baseY,length,width){
+ const angle=side*0.75;
+ for(let i=0;i<300;i++){
+  const t=Math.random();
+  const v=rand(-1,1);
+  const spread=Math.sin(t*Math.PI)*width*v;
+  const x=side*t*length;
+  const y=baseY-t*length*.5+spread;
+  const vein=Math.abs(v)<.09;
+  add(
+   x,y,rand(-8,8),
+   vein?"#b2ffb7":
+   `hsl(${rand(115,145)},${rand(50,75)}%,${rand(32,60)}%)`,
+   rand(7,10)
+  );
+ }
+}
+leaf(-1,185,105,24);
+leaf(1,220,110,25);
+leaf(-1,255,65,17);
+
+// Летающий код
+const code=[];
+const snippets=[
+ "010101","{LOVE}","<ROSE/>","0xFF",
+ "function()","const love","010011",
+ "while(true)","<3","return LOVE;"
+];
+
+for(let i=0;i<48;i++){
+ code.push({
+  x:Math.random()*W,
+  y:Math.random()*H,
+  speed:rand(12,35),
+  text:snippets[Math.floor(Math.random()*snippets.length)],
+  alpha:rand(.15,.55),
+  size:rand(9,13)
+ });
+}
+
+const stars=Array.from({length:75},()=>({
+ x:Math.random(),y:Math.random(),a:rand(.2,.8)
+}));
+
+let start=performance.now();
+
+function smooth(t){
+ t=Math.max(0,Math.min(1,t));
+ return t*t*(3-2*t);
+}
+
+function animate(now){
+ requestAnimationFrame(animate);
+ const time=(now-start)/1000;
+ const cycle=time%20;
+ const scatter=smooth((cycle-15)/3);
+
+ ctx.fillStyle="#020204";
+ ctx.fillRect(0,0,W,H);
+
+ // Звёзды
+ for(const s of stars){
+  ctx.globalAlpha=s.a;
+  ctx.fillStyle="#fff";
+  ctx.fillRect(s.x*W,s.y*H,1.5,1.5);
+ }
+
+ // Плавающий код
+ ctx.font="12px monospace";
+ for(const p of code){
+  p.y-=p.speed/60;
+  if(p.y<-20){p.y=H+20;p.x=Math.random()*W;}
+  ctx.globalAlpha=p.alpha;
+  ctx.fillStyle="#50c98a";
+  ctx.fillText(p.text,p.x,p.y);
+ }
+
+ const scale=Math.min(W/360,H/650)*1.25;
+ const cx=W/2,cy=H*.43;
+
+ // Ускоренное вращение света
+ const rotation=time*2.7;
+
+ // Орбита свечения
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.rotate(rotation);
+ ctx.globalAlpha=.8;
+ ctx.shadowBlur=22;
+ ctx.shadowColor="#ff4fa9";
+ ctx.strokeStyle="#ff83c5";
+ ctx.lineWidth=2;
+ ctx.beginPath();
+ ctx.ellipse(0,0,130*scale,48*scale,0,0,Math.PI*2);
+ ctx.stroke();
+ ctx.restore();
+
+ // Светящийся орбитальный луч
+ ctx.save();
+ ctx.translate(cx,cy);
+ ctx.rotate(rotation);
+ ctx.shadowBlur=25;
+ ctx.shadowColor="#ffb5df";
+ ctx.fillStyle="#fff0f8";
+ ctx.beginPath();
+ ctx.arc(130*scale,0,4*scale,0,Math.PI*2);
+ ctx.fill();
+ ctx.restore();
+
+ // Роза
+ const turn=time*1.1;
+
+ for(const p of P){
+  const x=p.x*Math.cos(turn)-p.z*Math.sin(turn);
+  const z=p.x*Math.sin(turn)+p.z*Math.cos(turn);
+
+  const px=cx+x*scale;
+  const py=cy+p.y*scale;
+
+  const dx=px-cx,dy=py-cy;
+  const dist=Math.sqrt(dx*dx+dy*dy);
+  const glow=.5+.5*Math.sin(time*4-dist*.025);
+
+  ctx.globalAlpha=(1-scatter*.85)*.65;
+  ctx.fillStyle=p.color;
+  ctx.shadowBlur=glow*9;
+  ctx.shadowColor=p.color;
+  ctx.font=`${p.size*scale}px monospace`;
+  ctx.fillText(p.char,px,py);
+ }
+
+ ctx.shadowBlur=0;
+ ctx.globalAlpha=1;
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
